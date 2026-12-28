@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>悬浮聊天窗</title>
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('dsh-free-chatwindow.overlay.theme.v1')
+      if (savedTheme === 'abyssal-echo') savedTheme = 'clay-folk'
+      if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme)
+      var savedType = localStorage.getItem('dsh-free-chatwindow.overlay.typography.v1')
+      if (savedType) {
+        var type = JSON.parse(savedType)
+        if (type && type.font) document.documentElement.setAttribute('data-font', type.font)
+        if (type && typeof type.size === 'number' && isFinite(type.size)) {
+          var size = Math.max(12, Math.min(16.5, Math.round(type.size * 2) / 2))
+          document.documentElement.style.setProperty('--fcw-ui-scale', String(size / 13.5))
+        }
+      }
+    } catch (error) { /* localStorage may be unavailable */ }
+  </script>
+  <link rel="stylesheet" href="/overlay.css">
+</head>
+<body>
+  <section class="fcw-window fcw-window--companion" id="win" role="dialog" aria-label="悬浮聊天窗" hidden>
+    <header class="fcw-head" id="head">
+      <button type="button" class="fcw-icon-btn fcw-back" id="navBack" title="返回" aria-label="返回" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" class="fcw-contact-avatar" id="contactAvatar" title="更换图标" aria-label="更换聊天图标" hidden></button>
+      <div class="fcw-heading">
+        <div class="fcw-title" id="title">聊天</div>
+        <div class="fcw-sub" id="subtitle"></div>
+      </div>
+      <div class="fcw-head-actions">
+        <button type="button" class="fcw-icon-btn" id="addBtn" title="添加 DSH 对话" aria-label="添加 DSH 对话">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+        <button type="button" class="fcw-icon-btn" id="homeSearchBtn" title="搜索已添加的对话" aria-label="搜索已添加的对话" aria-expanded="false" aria-controls="homeSearchWrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4 20.3 20.3"/></svg>
+        </button>
+        <button type="button" class="fcw-icon-btn" id="timelineBtn" title="时间线搜索" aria-label="时间线搜索" aria-expanded="false" aria-controls="timelineSearch" hidden>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.2v5l3.2 2"/></svg>
+        </button>
+        <button type="button" class="fcw-icon-btn" id="settingsBtn" title="窗口设置（提示音开关）" aria-label="窗口设置（提示音开关）">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h7"/><path d="M15 7h5"/><circle cx="13" cy="7" r="2.2"/>
+            <path d="M4 17h5"/><path d="M13 17h7"/><circle cx="11" cy="17" r="2.2"/>
+          </svg>
+        </button>
+        <button type="button" class="fcw-icon-btn" id="collapseBtn" title="收纳为悬浮球" aria-label="收纳为悬浮球">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="fcw-home" id="homeView" hidden>
+      <div class="fcw-home-search" id="homeSearchWrap" hidden>
+        <div class="fcw-search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input type="search" id="homeSearch" placeholder="搜索已添加的对话…" aria-label="搜索已添加的对话" autocomplete="off" spellcheck="false">
+          <button type="button" class="fcw-search-clear" id="homeSearchClear" title="清空搜索" aria-label="清空搜索" hidden>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="fcw-contact-list" id="homeList" role="list"></div>
+      <div class="fcw-empty" id="homeSearchEmpty" role="status" aria-live="polite" hidden>
+        <div class="fcw-empty-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.4 15.4 20.3 20.3"/></svg>
+        </div>
+        <div class="fcw-empty-title">没有找到匹配的对话</div>
+        <div class="fcw-empty-hint">换个标题、预览或工作区关键词试试。</div>
+        <button type="button" class="fcw-primary-btn" id="homeSearchEmptyClear">清空搜索</button>
+      </div>
+      <div class="fcw-empty" id="homeEmpty" hidden>
+        <div class="fcw-empty-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 5.2h13.6a2.9 2.9 0 0 1 2.9 2.9v7a2.9 2.9 0 0 1-2.9 2.9h-5.2L9.2 21v-3H5.2a2.9 2.9 0 0 1-2.9-2.9v-7a2.9 2.9 0 0 1 2.9-2.9Z"/><circle cx="8.3" cy="11.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="12" cy="11.6" r="0.9" fill="currentColor" stroke="none"/><circle cx="15.7" cy="11.6" r="0.9" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <div class="fcw-empty-title">还没有添加对话</div>
+        <div class="fcw-empty-hint">点右上角的 ＋，从 DSH 对话列表里添加你想常驻悬浮窗的聊天。添加后就像好友一样，随时点开。</div>
+        <button type="button" class="fcw-primary-btn" id="emptyAddBtn">＋ 添加 DSH 对话</button>
+      </div>
+      <div class="fcw-home-toast" id="homeToast" role="status" hidden></div>
+    </div>
+
+    <div class="fcw-add" id="addView" hidden>
+      <div class="fcw-search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input type="search" id="pickerSearch" placeholder="搜索对话标题或项目…" aria-label="搜索 DSH 对话" autocomplete="off" spellcheck="false">
+        <button type="button" class="fcw-search-clear" id="pickerClear" title="清空搜索" aria-label="清空搜索" hidden>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="fcw-picker-toolbar">
+        <span class="fcw-picker-caption">对话</span>
+        <button type="button" class="fcw-archive-toggle" id="pickerArchiveToggle" role="switch" aria-checked="false" title="显示已归档对话">
+          <span class="fcw-archive-switch" aria-hidden="true"><span class="fcw-archive-switch-knob"></span></span>
+          <span class="fcw-archive-label">显示归档</span>
+          <span class="fcw-archive-count" id="pickerArchiveCount" hidden></span>
+        </button>
+      </div>
+      <div class="fcw-contact-list" id="pickerList" role="list"></div>
+      <div class="fcw-empty" id="pickerEmpty" hidden>
+        <div class="fcw-empty-icon" aria-hidden="true"><span class="fcw-spinner is-large" id="pickerEmptySpinner"></span></div>
+        <div class="fcw-empty-title" id="pickerEmptyTitle">正在读取 DSH 对话…</div>
+        <div class="fcw-empty-hint" id="pickerEmptyHint"></div>
+      </div>
+    </div>
+
+    <div class="fcw-chat" id="chatView" hidden>
+      <div class="fcw-messages" id="messages" aria-label="聊天内容"></div>
+      <nav class="fcw-timeline" id="timelineSearch" aria-label="时间线搜索" hidden>
+        <div class="fcw-timeline-list" id="timelineList"></div>
+      </nav>
+      <div class="fcw-timeline-preview" id="timelinePreview" role="tooltip" hidden></div>
+      <div class="fcw-composer" id="composer">
+        <div class="fcw-notice" id="notice" role="status" hidden>
+          <div class="fcw-notice-text" id="noticeText"></div>
+          <button type="button" class="fcw-notice-close" id="noticeClose" title="关闭提示" aria-label="关闭提示">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="fcw-effort" id="effortDeck" hidden>
+          <div class="fcw-effort-top">
+            <span class="fcw-effort-caption">
+              <span class="fcw-effort-dot" aria-hidden="true"></span>
+              思考强度
+            </span>
+            <span class="fcw-effort-reading">
+              <span class="fcw-effort-value" id="effortValue">高</span>
+              <span class="fcw-effort-model" id="effortModel"></span>
+            </span>
+          </div>
+          <div class="fcw-effort-arc" id="effortArc" role="slider" aria-label="思考强度" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="思考强度" tabindex="0">
+            <svg class="fcw-effort-svg" id="effortSvg" viewBox="0 0 240 82" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="effortGradient" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" class="fcw-effort-stop-a"></stop>
+                  <stop offset="1" class="fcw-effort-stop-b"></stop>
+                </linearGradient>
+              </defs>
+              <path class="fcw-effort-track" id="effortTrack" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"></path>
+              <path class="fcw-effort-fill" id="effortFill" fill="none" stroke="url(#effortGradient)" stroke-width="8" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"></path>
+              <g id="effortTicks"></g>
+            </svg>
+            <span class="fcw-effort-sparkles" id="effortSparkles" aria-hidden="true"></span>
+            <span class="fcw-effort-thumb" id="effortThumb" aria-hidden="true"></span>
+          </div>
+          <div class="fcw-effort-endpoints" aria-hidden="true"><span>Faster · 更快</span><span>Smarter · 更聪明</span></div>
+        </div>
+        <div class="fcw-input-row">
+          <div class="fcw-input-wrap">
+            <button type="button" class="fcw-effort-toggle" id="effortToggle" title="思考强度" aria-label="思考强度" aria-expanded="false" aria-controls="effortDeck" hidden>
+              <svg class="fcw-effort-orbit" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+                <circle class="fcw-effort-orbit-track" cx="18" cy="18" r="16"></circle>
+                <circle class="fcw-effort-orbit-fill" id="effortOrbitFill" cx="18" cy="18" r="16" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"></circle>
+              </svg>
+              <svg class="fcw-effort-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M11 4.2c.5 3.3 2.2 5 5.5 5.5-3.3.5-5 2.2-5.5 5.5-.5-3.3-2.2-5-5.5-5.5 3.3-.5 5-2.2 5.5-5.5Z"/>
+                <path d="M17.7 14.1c.2 1.6 1.1 2.5 2.7 2.7-1.6.2-2.5 1.1-2.7 2.7-.2-1.6-1.1-2.5-2.7-2.7 1.6-.2 2.5-1.1 2.7-2.7Z"/>
+              </svg>
+              <span class="fcw-effort-toggle-sparks" aria-hidden="true"><span></span><span></span><span></span></span>
+            </button>
+            <textarea class="fcw-input" id="input" rows="1" placeholder="发消息…" aria-label="发消息" spellcheck="false" disabled></textarea>
+            <button type="button" class="fcw-send" id="sendBtn" title="发送消息" aria-label="发送消息" disabled>
+              <svg class="fcw-action-icon fcw-action-send" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5L12 5l6.5 6.5"/></svg>
+              <svg class="fcw-action-icon fcw-action-stop" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.4"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="fcw-home-bar" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="fcw-settings" id="settings" hidden>
+      <div class="fcw-card fcw-card--themes">
+        <div class="fcw-setting-copy">
+          <div class="fcw-eyebrow">THE RECORD SHELF</div>
+          <div class="fcw-setting-title">配色主题</div>
+          <div class="fcw-setting-desc">九张唱片，九种情绪。挑一张，立即换肤并保存在当前窗口。</div>
+        </div>
+        <div class="fcw-theme-grid" id="themeGrid" role="radiogroup" aria-label="配色主题"></div>
+      </div>
+      <div class="fcw-card">
+        <div class="fcw-eyebrow">SOUND</div>
+        <div class="fcw-setting-row">
+          <div class="fcw-setting-copy">
+            <div class="fcw-setting-title">正文提示音</div>
+            <div class="fcw-setting-desc">模型每发来一段新的正文，就播放所选音色；六款轻巧的手机感提示音可点击试听，音量 0–100 可调。</div>
+          </div>
+          <button type="button" role="switch" class="fcw-switch" id="soundSwitch" aria-checked="false" aria-label="正文提示音">
+            <span class="fcw-switch-thumb" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="fcw-sound-volume">
+          <div class="fcw-sound-volume-head">
+            <span class="fcw-sound-caption">音量 · VOLUME</span>
+            <span class="fcw-sound-volume-readout"><span id="soundVolumeValue">60</span><span class="fcw-sound-volume-unit">%</span></span>
+          </div>
+          <input type="range" class="fcw-sound-range" id="soundVolumeRange" min="0" max="100" step="1" value="60" aria-label="正文提示音音量">
+          <div class="fcw-sound-scale" aria-hidden="true"><span>0</span><span>100</span></div>
+        </div>
+        <div class="fcw-sound-picker">
+          <div class="fcw-sound-head">
+            <span class="fcw-sound-caption">音色 · TIMBRE</span>
+            <span class="fcw-sound-hint">点击即试听</span>
+          </div>
+          <div class="fcw-sound-grid" id="soundGrid" role="radiogroup" aria-label="提示音音色"></div>
+        </div>
+        <div class="fcw-setting-foot">
+          <button type="button" class="fcw-preview-btn" id="previewBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.6l4.9 4V5.5l-4.9 4H4Z"/><path d="M16.2 8.8a4.6 4.6 0 0 1 0 6.4"/><path d="M19 6.2a8 8 0 0 1 0 11.6"/></svg>
+            <span id="previewLabel">试听提示音</span>
+          </button>
+          <div class="fcw-setting-note" id="soundHint">已关闭（默认）：不会播放提示音；仍可试听。</div>
+          <div class="fcw-setting-note">默认关闭；开关、所选音色与音量保存在当前窗口。试听不受开关影响。</div>
+        </div>
+      </div>
+      <div class="fcw-card fcw-card--avatars">
+        <div class="fcw-eyebrow">AVATARS</div>
+        <div class="fcw-setting-copy">
+          <div class="fcw-setting-title">AI 头像</div>
+          <div class="fcw-setting-desc">默认使用 DSH 官方鲸鱼标志；也可以上传自己的图片，仅保存在当前窗口。</div>
+        </div>
+        <div class="fcw-ai-avatar-row">
+          <span class="fcw-ai-avatar-preview" id="aiAvatarPreview" aria-hidden="true"></span>
+          <div class="fcw-ai-avatar-actions">
+            <button type="button" class="fcw-preview-btn" id="aiAvatarUploadBtn">上传自定义图片</button>
+            <button type="button" class="fcw-preview-btn fcw-avatar-reset" id="aiAvatarResetBtn" hidden>恢复官方鲸鱼</button>
+          </div>
+        </div>
+        <div class="fcw-setting-note" id="aiAvatarHint" role="status" aria-live="polite">对话头像：点击任意聊天左侧的小头像，在预设图标选择器底部也可以上传自定义图片。图片会自动裁切为圆形并压缩保存。</div>
+      </div>
+      <div class="fcw-card fcw-card--type">
+        <div class="fcw-eyebrow">TYPOGRAPHY</div>
+        <div class="fcw-setting-copy">
+          <div class="fcw-setting-title">界面字体</div>
+          <div class="fcw-setting-desc">Claude 衬线为默认字体，随悬浮窗离线内置；也可以切回 DSH 原始无衬线，或换一款气质不同的中文字体。</div>
+        </div>
+        <div class="fcw-font-grid" id="fontGrid" role="radiogroup" aria-label="界面字体"></div>
+        <div class="fcw-type-preview" id="typePreview" role="region" aria-label="字体实时预览，可在框内滚动阅读完整十四行诗与中文翻译" tabindex="0">
+          <div class="fcw-type-preview-meta"><span id="typePreviewMeta" aria-live="polite">CLAUDE SERIF · 13.5 PX</span><span>实时预览</span></div>
+          <div class="fcw-type-preview-title">山高月小，水落石出。</div>
+          <div class="fcw-type-preview-body fcw-type-preview-poem" lang="en">
+            Let me not to the marriage of true minds<br>
+            Admit impediments. Love is not love<br>
+            Which alters when it alteration finds,<br>
+            Or bends with the remover to remove.<br>
+            O no! it is an ever-fixed mark<br>
+            That looks on tempests and is never shaken;<br>
+            It is the star to every wandering bark,<br>
+            Whose worth's unknown, although his height be taken.<br>
+            Love's not Time's fool, though rosy lips and cheeks<br>
+            Within his bending sickle's compass come;<br>
+            Love alters not with his brief hours and weeks,<br>
+            But bears it out even to the edge of doom.<br>
+            If this be error and upon me proved,<br>
+            I never writ, nor no man ever loved.
+          </div>
+          <div class="fcw-type-preview-body fcw-type-preview-translation" lang="zh-CN">
+            我绝不承认两颗真心的结合会有什么阻碍。爱不是真爱，如果它一见变故就改弦易辙，或一逢离间就抽身而去。啊，不！爱是恒久不移的航标，纵有风暴袭来也绝不摇撼；它是每一艘迷航孤舟的星辰，其高可测，其价值却无可估量。爱不是时间的玩偶——纵使玫瑰般的双唇与面颊终将落入时光弯镰的收割范围；爱不因短暂的时辰与周而复始的星期而改变，反而坚守到末日的尽头。若有人能证明我这番话是错的，那我便从未写过一字，世上也从未有人真正爱过。
+          </div>
+          <div class="fcw-type-preview-credit">— William Shakespeare, Sonnet 116</div>
+        </div>
+      </div>
+      <div class="fcw-card fcw-card--size">
+        <div class="fcw-eyebrow">TYPE SCALE</div>
+        <div class="fcw-setting-row">
+          <div class="fcw-setting-copy">
+            <div class="fcw-setting-title">字体大小</div>
+            <div class="fcw-setting-desc">界面与聊天正文一起缩放；拖动时立即生效并自动保存在当前窗口。</div>
+          </div>
+          <div class="fcw-font-size-readout"><span id="fontSizeValue">13.5</span><span class="fcw-font-size-unit">px</span></div>
+        </div>
+        <div class="fcw-font-size-row">
+          <button type="button" class="fcw-font-step" id="fontSizeMinus" aria-label="减小字号" title="减小字号">−</button>
+          <input type="range" class="fcw-font-size-range" id="fontSizeRange" min="12" max="16.5" step="0.5" value="13.5" aria-label="字体大小">
+          <button type="button" class="fcw-font-step" id="fontSizePlus" aria-label="增大字号" title="增大字号">+</button>
+        </div>
+        <div class="fcw-font-size-ticks" aria-hidden="true"><span>12</span><span>13.5</span><span>15</span><span>16.5</span></div>
+      </div>
+      <div class="fcw-card">
+        <div class="fcw-eyebrow">HOME</div>
+        <div class="fcw-setting-title">好友式主页</div>
+        <ul class="fcw-tips">
+          <li>主页点右上角 ＋，从 DSH 对话列表里添加聊天；＋ 右侧的放大镜可即时搜索已添加对话；点任意一项进入聊天，左上角返回主页。</li>
+          <li>右键聊天行（或点行尾 ⋯）可以置顶或从悬浮窗移除。移除只影响悬浮窗，绝不会删除 DSH 中的会话。</li>
+          <li>点击聊天左侧的小头像，可换成聊天、工具、绘画、代码、写作、搜索、学习、灵感、游戏、音乐等预设图标，也可在选择器底部上传自定义图片；设置页 AVATARS 卡可更换 AI 头像或恢复官方鲸鱼。</li>
+          <li>聊天页设置图标左侧的小钟表打开时间线搜索：对话毛玻璃虚化，悬停横条看当时提示词，点击跳到对应消息。</li>
+          <li>点顶部 ＋ 可继续添加多个 DSH 对话；已添加的会话会标为“已添加”。</li>
+        </ul>
+      </div>
+      <div class="fcw-card">
+        <div class="fcw-eyebrow">DESKTOP</div>
+        <div class="fcw-setting-title">桌宠式悬浮窗</div>
+        <ul class="fcw-tips">
+          <li>独立小窗始终置顶，随 DSH 启动出现在系统最上层。</li>
+          <li>拖动顶部标题栏移动，拖动右下角调整大小。</li>
+          <li>点右上角减号收纳为悬浮球；拖动后松手会吸附到最近的屏幕左右边缘，停靠后自动半隐，鼠标移上去探出，点击打开。</li>
+          <li>思考时悬浮球外圈会转动；任务完成后弹出完成徽标，展开聊天后徽标消失。</li>
+        </ul>
+      </div>
+      <div class="fcw-card">
+        <div class="fcw-setting-copy">
+          <div class="fcw-eyebrow">WINDOW</div>
+          <div class="fcw-setting-title">桌面悬浮窗</div>
+          <div class="fcw-setting-desc">这是独立于 DSH 主窗口的置顶聊天窗。暂时退出后可在 DSH 的悬浮窗设置中重新启动；如果 DSH 开启了自动启动，下次启动 DSH 时它也会再次出现。</div>
+        </div>
+        <button type="button" class="fcw-preview-btn" id="quitBtn">
+          <span>暂时退出桌面悬浮窗</span>
+        </button>
+      </div>
+    <div class="fcw-about">悬浮聊天窗 · v1.0.0 · 桌面置顶版</div>
+    </div>
+
+    <div class="fcw-scroll-thumb" id="scrollThumb" aria-hidden="true" hidden></div>
+
+    <div class="fcw-resize" id="resize" title="调整窗口大小" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M14 6L6 14"/><path d="M14 10l-4 4"/></svg>
+    </div>
+
+    <div class="fcw-ctxmenu" id="ctxMenu" role="menu" hidden>
+      <button type="button" class="fcw-menu-item" id="ctxPin" role="menuitem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6Z"/><path d="M12 15v6"/></svg>
+        <span id="ctxPinLabel">置顶</span>
+      </button>
+      <button type="button" class="fcw-menu-item" id="ctxIcon" role="menuitem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c4.8 0 8.6 3.2 8.6 7.3 0 3.4-2.6 5.4-5.7 5.4h-1.3c-1.2 0-2 1-2 2 0 .6.2 1 .5 1.4.3.4.5.8.5 1.3 0 .9-.7 1.6-1.7 1.6-4.7 0-8.5-4.1-8.5-9.2C2.4 7.1 6.5 3 12 3Z"/><circle cx="7.8" cy="10.2" r="1" fill="currentColor" stroke="none"/><circle cx="11.4" cy="7.2" r="1" fill="currentColor" stroke="none"/><circle cx="15.8" cy="8.8" r="1" fill="currentColor" stroke="none"/></svg>
+        <span>更换图标</span>
+      </button>
+      <div class="fcw-menu-sep" aria-hidden="true"></div>
+      <button type="button" class="fcw-menu-item is-danger" id="ctxRemove" role="menuitem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>
+        <span>从悬浮窗移除</span>
+      </button>
+      <div class="fcw-menu-note">只移出这个悬浮窗，不会删除 DSH 里的会话</div>
+    </div>
+
+    <div class="fcw-iconpicker" id="iconPicker" hidden>
+      <div class="fcw-iconpicker-title">
+        <span>选择聊天图标</span>
+        <span class="fcw-iconpicker-en">PRESET EMBLEMS</span>
+      </div>
+      <div class="fcw-icon-grid" id="iconGrid" role="listbox" aria-label="预设图标"></div>
+      <div class="fcw-icon-custom-row" id="iconCustomRow">
+        <button type="button" class="fcw-custom-avatar-btn" id="iconCustomBtn" title="上传自定义头像">
+          <span class="fcw-icon-custom-preview" id="iconCustomPreview" aria-hidden="true"></span>
+          <span class="fcw-icon-custom-copy">
+            <span class="fcw-icon-custom-title">自定义图片</span>
+            <span class="fcw-icon-custom-note">自动裁切为圆形并压缩</span>
+          </span>
+        </button>
+        <button type="button" class="fcw-icon-custom-clear" id="iconCustomClear" title="恢复预设图标" hidden>恢复预设</button>
+      </div>
+    </div>
+    <input type="file" id="contactAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    <input type="file" id="aiAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </section>
+
+  <button type="button" class="fcw-launcher fcw-launcher--companion" id="launcher" data-side="right" aria-label="打开悬浮聊天窗" title="打开悬浮聊天窗" hidden>
+    <span class="fcw-launcher-ring" aria-hidden="true"></span>
+    <span class="fcw-launcher-glyph" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M5.1 4.6h13.8a3.1 3.1 0 0 1 3.1 3.1v7.5a3.1 3.1 0 0 1-3.1 3.1h-4.9L9.1 21v-2.7H5.1A3.1 3.1 0 0 1 2 15.2V7.7a3.1 3.1 0 0 1 3.1-3.1Z" fill="currentColor"/>
+        <circle cx="8.3" cy="11.5" r="1.35" fill="var(--fcw-accent-deep)"/>
+        <circle cx="12" cy="11.5" r="1.35" fill="var(--fcw-accent-deep)"/>
+        <circle cx="15.7" cy="11.5" r="1.35" fill="var(--fcw-accent-deep)"/>
+      </svg>
+    </span>
+    <span class="fcw-launcher-dot" aria-hidden="true"></span>
+    <span class="fcw-launcher-badge" aria-hidden="true">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.3 4.3L19 7"/></svg>
+    </span>
+    <span class="fcw-launcher-burst" aria-hidden="true"></span>
+  </button>
+
+  <script>window.__FCW_OVERLAY__ = /*__FCW_BOOT__*/null;</script>
+  <script src="/overlay.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="fcwIconBubble" x1="6" y1="6" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3D8BFF"/>
+      <stop offset="1" stop-color="#37BFE8"/>
+    </linearGradient>
+  </defs>
+  <path d="M9.6 6.6h15.2a5.3 5.3 0 0 1 5.3 5.3v9.6a5.3 5.3 0 0 1-5.3 5.3h-5.7l-6.7 4.1v-4.1H9.6a5.3 5.3 0 0 1-5.3-5.3v-9.6a5.3 5.3 0 0 1 5.3-5.3Z" fill="url(#fcwIconBubble)"/>
+  <circle cx="12.2" cy="16.6" r="1.9" fill="#F7FBFF"/>
+  <circle cx="17.8" cy="16.6" r="1.9" fill="#F7FBFF" fill-opacity=".86"/>
+  <circle cx="23.4" cy="16.6" r="1.9" fill="#F7FBFF" fill-opacity=".7"/>
+  <circle cx="30.2" cy="8.6" r="3.2" fill="#F7FBFF" stroke="#3D8BFF" stroke-width="1.7"/>
+</svg>

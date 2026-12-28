@@ -1,0 +1,58 @@
+{
+  "name": "dsh-free-chatwindow",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "dsh-free-chatwindow — 为 DeepSeek Harness Desktop 提供始终置顶的独立桌面聊天窗：好友式会话主页、自定义头像与 AI 头像、主页搜索、带按需历史加载的时间线搜索、九套主题、离线字体实时预览、发送/停止一体按钮、思考强度扇弧、消息折叠与用量统计、六款提示音与音量条。An always-on-top desktop chat window for DeepSeek Harness Desktop with a friend-list home, custom avatars, searchable timeline with lazy history paging, nine themes, offline fonts, effort control, message folding, usage stats, and six Web Audio chimes.",
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "chat",
+    "floating-window",
+    "notification"
+  ],
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "companion/**",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs/screenshots/**",
+    "docs/release-readiness.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-session"
+      ]
+    }
+  },
+  "homepage": "https://github.com/nikopeko/dsh-free-chatwindow#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nikopeko/dsh-free-chatwindow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nikopeko/dsh-free-chatwindow/issues"
+  },
+  "author": "nikopeko"
+}
